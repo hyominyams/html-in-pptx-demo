@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>물의 순환 · 표지</title>
+<!--
+  Starter page for one live slide. Copy this file per slide and replace the content part.
+  What the runtime below already takes care of (the things that break in PowerPoint):
+
+  - 1920x1080 design canvas scaled to whatever box PowerPoint gives (letterboxed)
+  - PowerPoint may load the page hidden or at 0x0 first: nothing is measured until it is visible
+  - one animation loop; an error in one frame never stops it
+  - the page may stay alive between slides: onEnter() runs again whenever it is shown again
+  - clicker / arrow keys inside the page are passed to PowerPoint (postMessage to the add-in)
+  - ?still      final state at once, for the fallback screenshot (embed.py --capture)
+  - ?rec=step   nothing moves on its own; window.__liveStep() advances exactly 1/60 s,
+                so tools/render_frames.mjs can record a perfectly smooth video
+  Animate with Live.loop((dt, t) => ...), CSS animations/transitions or GSAP; avoid
+  setTimeout/setInterval/Date.now for motion, they do not follow the recording clock.
+
+  Design: everything below reads the 16 design tokens in :root (default style: editorial-bold).
+  Switching style = paste another style's token block from ../styles/<style>.md over this one,
+  then swap in that style's motion and signature element (see ../styles/DESIGN.md).
+  Previews of all styles: ../styles/gallery.html
+-->
+<style>
+  /* ---------- design tokens: playful-class (from styles/playful-class.md) ---------- */
+  :root {
+    --bg: #FFF9EC; --bg2: #E8F6FF; --surface: #FFFFFF;
+    --ink: #2B2A3A; --muted: #6A6880; --line: #EDE6D6;
+    --accent: #FF7A59; --accent2: #4CC3FF;            /* 보조: #FFD23F 노랑, #7BD88F 초록, #B78CFF 보라 */
+    --font-display: 'Jua', 'Pretendard', system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    --display-weight: 700; --tracking: 0;
+    --font-body: 'Gowun Dodum', 'Pretendard', system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    --radius: 32px; --shadow: 0 10px 0 rgba(43,42,58,.12);
+    --ease: cubic-bezier(.34,1.56,.64,1); --dur: .7s;  /* bouncy */
+  }
+  /* Fonts: the system fonts at the end of each list are enough to look right. For the real
+     typeface, put its .woff2 next to your slides (same site, no CDN) and declare it, e.g.
+     @font-face { font-family: 'Pretendard'; src: url(../fonts/Pretendard-Black.woff2) format('woff2'); font-weight: 900; font-display: swap; } */
+
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+  .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
+           font-family: var(--font-body); color: var(--ink); background: var(--bg);
+           font-synthesis: none; }   /* one-weight display fonts (Black Han Sans, Do Hyeon, Jua) stay crisp at any --display-weight */
+
+  /* ---------- content (replace) ---------- */
+  /* fonts on the same site (subset to KS X 1001 Hangul + ASCII, woff2) */
+  @font-face { font-family: 'Jua'; src: url(../../fonts/Jua-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Gowun Dodum'; src: url(../../fonts/GowunDodum-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .kicker { position: absolute; left: 120px; top: 96px; margin: 0; padding: 10px 30px; border-radius: 999px;
+            background: var(--surface); box-shadow: var(--shadow); font: 34px/1.2 var(--font-display); color: var(--accent); }
+  .title { position: absolute; left: 116px; margin: 0; font-family: var(--font-display); font-weight: var(--display-weight);
+           letter-spacing: var(--tracking); line-height: 1.1; color: var(--ink); }
+  .hint { position: absolute; left: 120px; bottom: 70px; margin: 0; font-size: 30px; color: var(--muted); }
+
+  /* signature: round colour cards + the water-drop mascot in the bottom-right corner */
+  .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 48px; box-sizing: border-box; }
+  .cards > .card:nth-child(4n+1) { background: #FFE3DA; } .cards > .card:nth-child(4n+2) { background: #DDF3FF; }
+  .cards > .card:nth-child(4n+3) { background: #FFF2C4; } .cards > .card:nth-child(4n)   { background: #DDF6E2; }
+
+  .mascot { position: absolute; right: 110px; bottom: 60px; width: 220px; height: 250px; }
+  .mascot .bob { width: 100%; height: 100%; animation: bob 2.4s ease-in-out infinite alternate; }
+  .mascot svg { width: 100%; height: 100%; overflow: visible; }
+  .mascot .body { fill: var(--accent2); }
+  .mascot .shine { fill: #fff; opacity: .75; }
+  .mascot .eye { fill: var(--ink); }
+  .mascot .cheek { fill: var(--accent); opacity: .35; }
+  .mascot .line { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; }
+  .mascot .bubble { position: absolute; right: 150px; bottom: 250px; margin: 0; padding: 14px 28px; white-space: nowrap;
+                    background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+                    font: 36px/1.2 var(--font-display); color: var(--ink); }
+
+  @keyframes bob { to { transform: translateY(-16px); } }
+  @keyframes pop { from { transform: scale(0); } }
+  @keyframes fade { from { opacity: 0; transform: translateY(24px); } }
+  .enter .kicker { animation: pop var(--dur) var(--ease) both; }
+  .enter .title { animation: fade var(--dur) var(--ease) .05s both; }
+  .enter .mascot svg { animation: pop var(--dur) var(--ease) .35s both; transform-origin: 50% 90%; }
+  .enter .mascot .bubble { animation: pop var(--dur) var(--ease) .5s both; transform-origin: 90% 100%; }
+
+  .still * { animation: none !important; transition: none !important; }
+  .title { top: 176px; font-size: 176px; }
+  .sub { position: absolute; left: 120px; top: 400px; margin: 0; font-size: 48px; color: var(--ink); }
+  .sub b { color: var(--accent); font-family: var(--font-display); font-weight: 400; }
+  .cards { position: absolute; left: 120px; top: 540px; display: flex; gap: 44px; }
+  .cards .card { width: 410px; height: 300px; padding: 36px 44px; display: flex; flex-direction: column; justify-content: center; }
+  .cards .emo { font-size: 84px; line-height: 1; }
+  .cards b { margin-top: 18px; font: 76px/1 var(--font-display); color: var(--ink); }
+  .cards small { margin-top: 12px; font-size: 38px; color: var(--muted); }
+  .enter .cards .card { animation: pop var(--dur) var(--ease) both; }
+  .enter .cards .card:nth-child(1) { animation-delay: .2s; }
+  .enter .cards .card:nth-child(2) { animation-delay: .3s; }
+  .enter .cards .card:nth-child(3) { animation-delay: .4s; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="fx"></canvas>
+  <p class="kicker">초등 과학 · 물의 여행</p>
+  <h1 class="title">물의 순환</h1>
+  <p class="sub">물방울 <b>똑똑이</b>와 함께 하늘과 땅을 한 바퀴 돌아요</p>
+  <div class="cards">
+    <div class="card"><span class="emo">☀️</span><b>증발</b><small>바닷물이 하늘로</small></div>
+    <div class="card"><span class="emo">☁️</span><b>구름</b><small>수증기가 모여요</small></div>
+    <div class="card"><span class="emo">🌧️</span><b>비</b><small>땅으로 돌아와요</small></div>
+  </div>
+  <div class="mascot smile" id="mascot" aria-hidden="true"><div class="bob"><svg viewBox="0 0 200 230"><path class="body" d="M100 8 C76 52 28 104 28 150 a72 72 0 0 0 144 0 C172 104 124 52 100 8 Z"/><ellipse class="shine" cx="64" cy="126" rx="11" ry="22" transform="rotate(25 64 126)"/><g id="eyes"><ellipse class="eye" cx="78" cy="152" rx="9" ry="12"/><ellipse class="eye" cx="122" cy="152" rx="9" ry="12"/></g><circle class="cheek" cx="56" cy="178" r="12"/><circle class="cheek" cx="144" cy="178" r="12"/><g class="mouth"><path class="line" d="M82 180 Q100 198 118 180"/></g></svg></div><p class="bubble">같이 떠나요!</p></div>
+  <p class="hint">화면 아무 곳이나 눌러 보세요 💧</p>
+</div>
+
+<script>
+/* ---------- Live: tiny runtime (keep) ---------- */
+(function () {
+  'use strict';
+  var W = 1920, H = 1080;
+  var params = new URLSearchParams(location.search);
+  var MANUAL = params.get('rec') === 'step';
+  var stage = document.getElementById('stage');
+  var loops = [], enters = [], failed = [];
+  var simMs = 0, t0 = performance.now(), last = t0, hiddenAt = 0, started = false;
+  var Live = window.Live = {
+    W: W, H: H, stage: stage, scale: 1, ox: 0, oy: 0,
+    still: params.has('still'),
+    pointer: { x: W / 2, y: H / 2, down: false },
+    now: function () { return MANUAL ? simMs : performance.now() - t0; },     // ms
+    loop: function (fn) { loops.push(fn); },                                  // fn(dt s, t s)
+    onEnter: function (fn) { enters.push(fn); if (started) fn(); },           // first show + every re-show
+    toStage: function (cx, cy) { return { x: (cx - Live.ox) / Live.scale, y: (cy - Live.oy) / Live.scale }; },
+  };
+  if (Live.still) document.documentElement.classList.add('still');
+
+  function fit() {
+    var vw = innerWidth, vh = innerHeight;
+    if (!vw || !vh) return false;                       // hidden or 0x0: try again later
+    var s = Math.min(vw / W, vh / H);
+    Live.scale = s; Live.ox = (vw - W * s) / 2; Live.oy = (vh - H * s) / 2;
+    stage.style.transform = 'translate(' + Live.ox + 'px,' + Live.oy + 'px) scale(' + s + ')';
+    return true;
+  }
+  function enter() {
+    stage.classList.remove('enter'); void stage.offsetWidth; stage.classList.add('enter');  // replay CSS intros
+    enters.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+    if (MANUAL) holdNew();
+  }
+  function start() {
+    if (started || document.hidden || !fit()) return;
+    started = true;
+    enter();
+    if (!MANUAL) requestAnimationFrame(frame);
+  }
+  function runLoops(dt, t) {
+    for (var i = 0; i < loops.length; i++) {
+      try { loops[i](dt, t); } catch (e) { if (failed.indexOf(loops[i]) < 0) { failed.push(loops[i]); console.error(e); } }
+    }
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);                       // first, so one bad frame never stops the loop
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    runLoops(dt, (now - t0) / 1000);
+  }
+
+  // ?rec=step: one call = exactly 1/60 s, for GSAP, CSS animations and Live.loop alike
+  var seen = new WeakSet();
+  if (MANUAL && window.gsap) gsap.ticker.remove(gsap.updateRoot);
+  function holdNew() {                                  // new CSS animations wait for the next step
+    document.getAnimations().forEach(function (a) { if (!seen.has(a)) { seen.add(a); a.pause(); } });
+  }
+  window.__liveStep = function () {
+    simMs += 1000 / 60;
+    if (window.gsap) gsap.updateRoot(simMs / 1000);
+    document.getAnimations().forEach(function (a) {
+      if (!seen.has(a)) { seen.add(a); a.pause(); }
+      a.currentTime = (a.currentTime || 0) + 1000 / 60;
+    });
+    runLoops(1 / 60, simMs / 1000);
+    holdNew();
+  };
+  window.__liveReady = function () { return started; };
+
+  addEventListener('resize', function () { started ? fit() : start(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = performance.now(); return; }
+    if (!started) start();
+    else if (performance.now() - hiddenAt > 800) { fit(); enter(); }   // shown again: replay the entrance
+  });
+  addEventListener('pointermove', function (e) { var p = Live.toStage(e.clientX, e.clientY); Live.pointer.x = p.x; Live.pointer.y = p.y; });
+  addEventListener('pointerdown', function () { Live.pointer.down = true; });
+  addEventListener('pointerup', function () { Live.pointer.down = false; });
+
+  // clicker / keys pressed inside the page move the slide show (Live Slide add-in)
+  var NEXT = { PageDown: 1, ArrowRight: 1, ArrowDown: 1, ' ': 1, Enter: 1 };
+  var PREV = { PageUp: 1, ArrowLeft: 1, ArrowUp: 1, Backspace: 1 };
+  addEventListener('keydown', function (e) {
+    var action = NEXT[e.key] ? 'next' : PREV[e.key] ? 'prev' : null;
+    if (!action || parent === window) return;
+    e.preventDefault();
+    parent.postMessage({ type: 'live-slide', action: action }, '*');
+  });
+
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(start);
+  setTimeout(start, 1500);                              // fonts never settle in some hosts
+})();
+
+/* ---------- content: gentle rain behind the cover, splash where you click, mascot eyes follow the pointer ---------- */
+(function () {
+  var cv = document.getElementById('fx'), ctx = cv.getContext('2d');
+  cv.width = Live.W; cv.height = Live.H;
+  var css = getComputedStyle(document.documentElement);
+  var tok = function (n) { return css.getPropertyValue(n).trim(); };
+  var blue = tok('--accent2') || '#4CC3FF', coral = tok('--accent') || '#FF7A59';
+  var eyes = document.getElementById('eyes');
+
+  function drop(x, y, s) {                       // a little teardrop, tip up
+    ctx.beginPath();
+    ctx.moveTo(x, y - 14 * s);
+    ctx.bezierCurveTo(x + 3 * s, y - 6 * s, x + 9 * s, y, x + 9 * s, y + 5 * s);
+    ctx.arc(x, y + 5 * s, 9 * s, 0, Math.PI);
+    ctx.bezierCurveTo(x - 9 * s, y, x - 3 * s, y - 6 * s, x, y - 14 * s);
+    ctx.fill();
+  }
+
+  var rain = [];
+  for (var i = 0; i < 46; i++) rain.push({ x: (i * 397) % 1920, y: (i * 233) % 1080, v: 70 + (i % 7) * 18, s: 0.8 + (i % 4) * 0.25 });
+  var rings = [], bits = [];
+
+  Live.stage.addEventListener('pointerdown', function () {
+    var p = Live.pointer;
+    rings.push({ x: p.x, y: p.y, age: 0 });
+    for (var k = 0; k < 12; k++) {
+      var a = -Math.PI * (0.1 + 0.8 * k / 11);
+      bits.push({ x: p.x, y: p.y, vx: Math.cos(a) * (260 + (k % 3) * 90), vy: Math.sin(a) * (420 + (k % 4) * 60), age: 0, c: k % 3 ? blue : coral });
+    }
+  });
+
+  Live.loop(function (dt, t) {
+    ctx.clearRect(0, 0, 1920, 1080);
+    ctx.fillStyle = blue;
+    ctx.globalAlpha = 0.28;
+    rain.forEach(function (d) {
+      d.y += d.v * dt;
+      if (d.y > 1110) { d.y = -30; d.x = (d.x + 613) % 1920; }
+      drop(d.x + Math.sin(t * 0.8 + d.v) * 6, d.y, d.s);
+    });
+    ctx.globalAlpha = 1;
+    rings = rings.filter(function (r) { r.age += dt; return r.age < 0.8; });
+    rings.forEach(function (r) {
+      ctx.strokeStyle = blue; ctx.lineWidth = 8 * (1 - r.age / 0.8); ctx.globalAlpha = 1 - r.age / 0.8;
+      ctx.beginPath(); ctx.ellipse(r.x, r.y, 40 + r.age * 260, 16 + r.age * 90, 0, 0, 6.2832); ctx.stroke();
+    });
+    bits = bits.filter(function (b) { b.age += dt; return b.age < 1.2; });
+    bits.forEach(function (b) {
+      b.vy += 1400 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      ctx.fillStyle = b.c; ctx.globalAlpha = Math.min(1, 1.6 - b.age * 1.3);
+      drop(b.x, b.y, 1.4);
+    });
+    ctx.globalAlpha = 1;
+    var p = Live.pointer;                         // mascot looks at the pointer
+    var dx = Math.max(-1, Math.min(1, (p.x - 1700) / 600)), dy = Math.max(-1, Math.min(1, (p.y - 880) / 500));
+    eyes.setAttribute('transform', 'translate(' + (dx * 7).toFixed(1) + ' ' + (dy * 6).toFixed(1) + ')');
+  });
+})();
+</script>
+</body>
+</html>

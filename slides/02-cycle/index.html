@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>물의 순환 · 물은 어디로 갈까?</title>
+<!--
+  Starter page for one live slide. Copy this file per slide and replace the content part.
+  What the runtime below already takes care of (the things that break in PowerPoint):
+
+  - 1920x1080 design canvas scaled to whatever box PowerPoint gives (letterboxed)
+  - PowerPoint may load the page hidden or at 0x0 first: nothing is measured until it is visible
+  - one animation loop; an error in one frame never stops it
+  - the page may stay alive between slides: onEnter() runs again whenever it is shown again
+  - clicker / arrow keys inside the page are passed to PowerPoint (postMessage to the add-in)
+  - ?still      final state at once, for the fallback screenshot (embed.py --capture)
+  - ?rec=step   nothing moves on its own; window.__liveStep() advances exactly 1/60 s,
+                so tools/render_frames.mjs can record a perfectly smooth video
+  Animate with Live.loop((dt, t) => ...), CSS animations/transitions or GSAP; avoid
+  setTimeout/setInterval/Date.now for motion, they do not follow the recording clock.
+
+  Design: everything below reads the 16 design tokens in :root (default style: editorial-bold).
+  Switching style = paste another style's token block from ../styles/<style>.md over this one,
+  then swap in that style's motion and signature element (see ../styles/DESIGN.md).
+  Previews of all styles: ../styles/gallery.html
+-->
+<style>
+  /* ---------- design tokens: playful-class (from styles/playful-class.md) ---------- */
+  :root {
+    --bg: #FFF9EC; --bg2: #E8F6FF; --surface: #FFFFFF;
+    --ink: #2B2A3A; --muted: #6A6880; --line: #EDE6D6;
+    --accent: #FF7A59; --accent2: #4CC3FF;            /* 보조: #FFD23F 노랑, #7BD88F 초록, #B78CFF 보라 */
+    --font-display: 'Jua', 'Pretendard', system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    --display-weight: 700; --tracking: 0;
+    --font-body: 'Gowun Dodum', 'Pretendard', system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    --radius: 32px; --shadow: 0 10px 0 rgba(43,42,58,.12);
+    --ease: cubic-bezier(.34,1.56,.64,1); --dur: .7s;  /* bouncy */
+  }
+  /* Fonts: the system fonts at the end of each list are enough to look right. For the real
+     typeface, put its .woff2 next to your slides (same site, no CDN) and declare it, e.g.
+     @font-face { font-family: 'Pretendard'; src: url(../fonts/Pretendard-Black.woff2) format('woff2'); font-weight: 900; font-display: swap; } */
+
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+  .stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
+           font-family: var(--font-body); color: var(--ink); background: var(--bg);
+           font-synthesis: none; }   /* one-weight display fonts (Black Han Sans, Do Hyeon, Jua) stay crisp at any --display-weight */
+
+  /* ---------- content (replace) ---------- */
+  /* fonts on the same site (subset to KS X 1001 Hangul + ASCII, woff2) */
+  @font-face { font-family: 'Jua'; src: url(../../fonts/Jua-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Gowun Dodum'; src: url(../../fonts/GowunDodum-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .kicker { position: absolute; left: 120px; top: 96px; margin: 0; padding: 10px 30px; border-radius: 999px;
+            background: var(--surface); box-shadow: var(--shadow); font: 34px/1.2 var(--font-display); color: var(--accent); }
+  .title { position: absolute; left: 116px; margin: 0; font-family: var(--font-display); font-weight: var(--display-weight);
+           letter-spacing: var(--tracking); line-height: 1.1; color: var(--ink); }
+  .hint { position: absolute; left: 120px; bottom: 70px; margin: 0; font-size: 30px; color: var(--muted); }
+
+  /* signature: round colour cards + the water-drop mascot in the bottom-right corner */
+  .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 48px; box-sizing: border-box; }
+  .cards > .card:nth-child(4n+1) { background: #FFE3DA; } .cards > .card:nth-child(4n+2) { background: #DDF3FF; }
+  .cards > .card:nth-child(4n+3) { background: #FFF2C4; } .cards > .card:nth-child(4n)   { background: #DDF6E2; }
+
+  .mascot { position: absolute; right: 110px; bottom: 60px; width: 220px; height: 250px; }
+  .mascot .bob { width: 100%; height: 100%; animation: bob 2.4s ease-in-out infinite alternate; }
+  .mascot svg { width: 100%; height: 100%; overflow: visible; }
+  .mascot .body { fill: var(--accent2); }
+  .mascot .shine { fill: #fff; opacity: .75; }
+  .mascot .eye { fill: var(--ink); }
+  .mascot .cheek { fill: var(--accent); opacity: .35; }
+  .mascot .line { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; }
+  .mascot .bubble { position: absolute; right: 150px; bottom: 250px; margin: 0; padding: 14px 28px; white-space: nowrap;
+                    background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+                    font: 36px/1.2 var(--font-display); color: var(--ink); }
+
+  @keyframes bob { to { transform: translateY(-16px); } }
+  @keyframes pop { from { transform: scale(0); } }
+  @keyframes fade { from { opacity: 0; transform: translateY(24px); } }
+  .enter .kicker { animation: pop var(--dur) var(--ease) both; }
+  .enter .title { animation: fade var(--dur) var(--ease) .05s both; }
+  .enter .mascot svg { animation: pop var(--dur) var(--ease) .35s both; transform-origin: 50% 90%; }
+  .enter .mascot .bubble { animation: pop var(--dur) var(--ease) .5s both; transform-origin: 90% 100%; }
+
+  .still * { animation: none !important; transition: none !important; }
+  .stage { background: var(--bg2); touch-action: none; }
+  .title { top: 84px; font-size: 104px; }
+  .how { position: absolute; left: 120px; top: 214px; margin: 0; font-size: 40px; color: var(--ink); }
+  .steps { position: absolute; right: 110px; top: 96px; margin: 0; padding: 0; list-style: none; display: flex; gap: 22px; }
+  .steps .card { padding: 16px 30px; font: 46px/1.2 var(--font-display); color: var(--ink); opacity: .55;
+                 transition: transform .35s var(--ease), opacity .35s var(--ease); }
+  .steps .card.on { opacity: 1; transform: scale(1.14); }
+  .steps .card.on::after { content: ' ◀'; font-size: 30px; color: var(--accent); }
+  .stage.grab { cursor: grab; } .stage.dragging { cursor: grabbing; }
+  .mascot .happy { display: none; }
+  .mascot.rain .happy { display: inline; } .mascot.rain .wow { display: none; }
+  .enter .steps .card { animation: pop var(--dur) var(--ease) both; }
+  .enter .steps .card:nth-child(2) { animation-delay: .1s; }
+  .enter .steps .card:nth-child(3) { animation-delay: .2s; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="fx"></canvas>
+  <h1 class="title">물은 어디로 갈까?</h1>
+  <p class="how">☀️ 해를 끌어 바다 위에 놓아 보세요 · ☁️ 구름을 눌러 보세요</p>
+  <ol class="steps cards">
+    <li class="card" data-step="1">☀️ 증발</li>
+    <li class="card" data-step="2">☁️ 구름</li>
+    <li class="card" data-step="3">🌧️ 비</li>
+  </ol>
+  <div class="mascot wow" id="mascot" aria-hidden="true"><div class="bob"><svg viewBox="0 0 200 230"><path class="body" d="M100 8 C76 52 28 104 28 150 a72 72 0 0 0 144 0 C172 104 124 52 100 8 Z"/><ellipse class="shine" cx="64" cy="126" rx="11" ry="22" transform="rotate(25 64 126)"/><g id="eyes"><ellipse class="eye" cx="78" cy="152" rx="9" ry="12"/><ellipse class="eye" cx="122" cy="152" rx="9" ry="12"/></g><circle class="cheek" cx="56" cy="178" r="12"/><circle class="cheek" cx="144" cy="178" r="12"/><g class="mouth"><g class="wow"><ellipse class="eye" cx="100" cy="188" rx="11" ry="14"/></g><g class="happy"><path class="line" d="M80 180 Q100 202 120 180"/></g></g></svg></div><p class="bubble">와, 물이 움직여요!</p></div>
+</div>
+
+<script>
+/* ---------- Live: tiny runtime (keep) ---------- */
+(function () {
+  'use strict';
+  var W = 1920, H = 1080;
+  var params = new URLSearchParams(location.search);
+  var MANUAL = params.get('rec') === 'step';
+  var stage = document.getElementById('stage');
+  var loops = [], enters = [], failed = [];
+  var simMs = 0, t0 = performance.now(), last = t0, hiddenAt = 0, started = false;
+  var Live = window.Live = {
+    W: W, H: H, stage: stage, scale: 1, ox: 0, oy: 0,
+    still: params.has('still'),
+    pointer: { x: W / 2, y: H / 2, down: false },
+    now: function () { return MANUAL ? simMs : performance.now() - t0; },     // ms
+    loop: function (fn) { loops.push(fn); },                                  // fn(dt s, t s)
+    onEnter: function (fn) { enters.push(fn); if (started) fn(); },           // first show + every re-show
+    toStage: function (cx, cy) { return { x: (cx - Live.ox) / Live.scale, y: (cy - Live.oy) / Live.scale }; },
+  };
+  if (Live.still) document.documentElement.classList.add('still');
+
+  function fit() {
+    var vw = innerWidth, vh = innerHeight;
+    if (!vw || !vh) return false;                       // hidden or 0x0: try again later
+    var s = Math.min(vw / W, vh / H);
+    Live.scale = s; Live.ox = (vw - W * s) / 2; Live.oy = (vh - H * s) / 2;
+    stage.style.transform = 'translate(' + Live.ox + 'px,' + Live.oy + 'px) scale(' + s + ')';
+    return true;
+  }
+  function enter() {
+    stage.classList.remove('enter'); void stage.offsetWidth; stage.classList.add('enter');  // replay CSS intros
+    enters.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+    if (MANUAL) holdNew();
+  }
+  function start() {
+    if (started || document.hidden || !fit()) return;
+    started = true;
+    enter();
+    if (!MANUAL) requestAnimationFrame(frame);
+  }
+  function runLoops(dt, t) {
+    for (var i = 0; i < loops.length; i++) {
+      try { loops[i](dt, t); } catch (e) { if (failed.indexOf(loops[i]) < 0) { failed.push(loops[i]); console.error(e); } }
+    }
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);                       // first, so one bad frame never stops the loop
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    runLoops(dt, (now - t0) / 1000);
+  }
+
+  // ?rec=step: one call = exactly 1/60 s, for GSAP, CSS animations and Live.loop alike
+  var seen = new WeakSet();
+  if (MANUAL && window.gsap) gsap.ticker.remove(gsap.updateRoot);
+  function holdNew() {                                  // new CSS animations wait for the next step
+    document.getAnimations().forEach(function (a) { if (!seen.has(a)) { seen.add(a); a.pause(); } });
+  }
+  window.__liveStep = function () {
+    simMs += 1000 / 60;
+    if (window.gsap) gsap.updateRoot(simMs / 1000);
+    document.getAnimations().forEach(function (a) {
+      if (!seen.has(a)) { seen.add(a); a.pause(); }
+      a.currentTime = (a.currentTime || 0) + 1000 / 60;
+    });
+    runLoops(1 / 60, simMs / 1000);
+    holdNew();
+  };
+  window.__liveReady = function () { return started; };
+
+  addEventListener('resize', function () { started ? fit() : start(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = performance.now(); return; }
+    if (!started) start();
+    else if (performance.now() - hiddenAt > 800) { fit(); enter(); }   // shown again: replay the entrance
+  });
+  addEventListener('pointermove', function (e) { var p = Live.toStage(e.clientX, e.clientY); Live.pointer.x = p.x; Live.pointer.y = p.y; });
+  addEventListener('pointerdown', function () { Live.pointer.down = true; });
+  addEventListener('pointerup', function () { Live.pointer.down = false; });
+
+  // clicker / keys pressed inside the page move the slide show (Live Slide add-in)
+  var NEXT = { PageDown: 1, ArrowRight: 1, ArrowDown: 1, ' ': 1, Enter: 1 };
+  var PREV = { PageUp: 1, ArrowLeft: 1, ArrowUp: 1, Backspace: 1 };
+  addEventListener('keydown', function (e) {
+    var action = NEXT[e.key] ? 'next' : PREV[e.key] ? 'prev' : null;
+    if (!action || parent === window) return;
+    e.preventDefault();
+    parent.postMessage({ type: 'live-slide', action: action }, '*');
+  });
+
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(start);
+  setTimeout(start, 1500);                              // fonts never settle in some hosts
+})();
+
+/* ---------- content: the water cycle. Drag the sun over the sea -> vapour rises -> the cloud grows -> rain -> river -> sea ---------- */
+(function () {
+  var cv = document.getElementById('fx'), ctx = cv.getContext('2d');
+  cv.width = Live.W; cv.height = Live.H;
+  var css = getComputedStyle(document.documentElement);
+  var tok = function (n) { return css.getPropertyValue(n).trim(); };
+  var BLUE = tok('--accent2') || '#4CC3FF', CORAL = tok('--accent') || '#FF7A59', INK = tok('--ink') || '#2B2A3A';
+  var FONT = tok('--font-display') || 'sans-serif';
+  var YELLOW = '#FFD23F', GREEN = '#7BD88F', GREEN2 = '#5DBE74', DEEP = '#2FA4E0';   // playful-class secondary colours
+  var stage = Live.stage, eyes = document.getElementById('eyes'), mascot = document.getElementById('mascot');
+  var bubble = mascot.querySelector('.bubble');
+  var stepEls = [].slice.call(document.querySelectorAll('.steps .card'));
+
+  var LAND = [[1000, 890], [1100, 860], [1200, 800], [1300, 720], [1480, 520], [1620, 640], [1760, 700], [1920, 730]];
+  var RIVER = [[1490, 560], [1450, 640], [1380, 700], [1330, 760], [1250, 820], [1150, 858], [1060, 880], [985, 902]];
+  var SEA_END = 1000;
+  var riverLen = [0];
+  for (var i = 1; i < RIVER.length; i++) riverLen.push(riverLen[i - 1] + Math.hypot(RIVER[i][0] - RIVER[i - 1][0], RIVER[i][1] - RIVER[i - 1][1]));
+
+  var T = 0;
+  var sun = { x: 430, y: 440 }, drag = null;
+  var cloud = { x: 1330, y: 380, w: 0, k: 0.7 }, raining = false, wobble = 0;
+  var vapor = [], rain = [], flow = [], rings = [], spawnV = 0, spawnR = 0, spawnF = 0;
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function seaY(x) { return 862 + 9 * Math.sin(x / 70 + T * 2.2) + 5 * Math.sin(x / 23 - T * 1.3); }
+  function groundY(x) {
+    if (x < SEA_END) return seaY(x);
+    for (var i = 1; i < LAND.length; i++) if (x <= LAND[i][0]) {
+      var a = LAND[i - 1], b = LAND[i], f = (x - a[0]) / (b[0] - a[0]);
+      return a[1] + (b[1] - a[1]) * f;
+    }
+    return LAND[LAND.length - 1][1];
+  }
+  function riverAt(s) {                                   // s in 0..1 along the river
+    var d = s * riverLen[riverLen.length - 1];
+    for (var i = 1; i < RIVER.length; i++) if (d <= riverLen[i]) {
+      var f = (d - riverLen[i - 1]) / (riverLen[i] - riverLen[i - 1]);
+      return [RIVER[i - 1][0] + (RIVER[i][0] - RIVER[i - 1][0]) * f, RIVER[i - 1][1] + (RIVER[i][1] - RIVER[i - 1][1]) * f];
+    }
+    return RIVER[RIVER.length - 1];
+  }
+  function addVapor(x, y) {
+    x = clamp(x, 40, SEA_END - 30);
+    vapor.push({ x: x, y: y === undefined ? seaY(x) : y, vx: 0, vy: -(100 + Math.random() * 60), age: 0, r: 9 + Math.random() * 5, seed: Math.random() * 6 });
+  }
+  function startRain() { if (cloud.w > 0.12) raining = true; else wobble = 0.5; }
+
+  // seed: a few puffs already on their way, so the scene is alive from the first frame
+  for (var n = 0; n < (Live.still ? 26 : 10); n++) addVapor(200 + n * 31, 820 - (n * 53) % 420);
+  if (Live.still) cloud.w = 0.62;
+
+  // pointer: drag the sun, tap the sea, tap the cloud
+  function toStage(e) { return Live.toStage(e.clientX, e.clientY); }
+  function onSun(p) { return Math.hypot(p.x - sun.x, p.y - sun.y) < 125; }
+  function onCloud(p) { return Math.abs(p.x - cloud.x) < 230 * cloud.k && Math.abs(p.y - cloud.y) < 120 * cloud.k; }
+  addEventListener('pointerdown', function (e) {
+    var p = toStage(e);
+    if (onSun(p)) {
+      drag = { dx: p.x - sun.x, dy: p.y - sun.y };
+      stage.classList.add('dragging');
+      try { stage.setPointerCapture(e.pointerId); } catch (err) { }
+    } else if (onCloud(p)) {
+      startRain();
+    } else if (p.y > 820 && p.x < SEA_END) {
+      for (var k = 0; k < 8; k++) addVapor(p.x + (k - 3.5) * 22);
+      rings.push({ x: p.x, y: seaY(p.x), age: 0 });
+    }
+  });
+  addEventListener('pointermove', function (e) {
+    var p = toStage(e);
+    if (drag) { sun.x = clamp(p.x - drag.dx, 120, 1800); sun.y = clamp(p.y - drag.dy, 420, 660); }
+    stage.classList.toggle('grab', !drag && (onSun(p) || onCloud(p)));
+  });
+  function endDrag() { drag = null; stage.classList.remove('dragging'); }
+  addEventListener('pointerup', endDrag);
+  addEventListener('pointercancel', endDrag);
+
+  function pill(text, x, y) {
+    ctx.font = '44px ' + FONT;
+    var w = ctx.measureText(text).width + 56, h = 68, l = x - w / 2, t = y - h / 2, r = 34;
+    function path(dy) {
+      ctx.beginPath();
+      ctx.moveTo(l + r, t + dy); ctx.lineTo(l + w - r, t + dy); ctx.arc(l + w - r, t + r + dy, r, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(l + r, t + h + dy); ctx.arc(l + r, t + r + dy, r, Math.PI / 2, Math.PI * 1.5); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(43,42,58,.12)'; path(8);
+    ctx.fillStyle = '#fff'; path(0);
+    ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 2);
+  }
+  function drop(x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - 14 * s);
+    ctx.bezierCurveTo(x + 3 * s, y - 6 * s, x + 9 * s, y, x + 9 * s, y + 5 * s);
+    ctx.arc(x, y + 5 * s, 9 * s, 0, Math.PI);
+    ctx.bezierCurveTo(x - 9 * s, y, x - 3 * s, y - 6 * s, x, y - 14 * s);
+    ctx.fill();
+  }
+
+  var lastStep = 0, lastRain = null;
+  Live.loop(function (dt, t) {
+    T = t;
+    // ---- simulate
+    var overSea = sun.x < SEA_END + 40;
+    spawnV += dt * (overSea ? 6.5 : 0.6);
+    while (spawnV >= 1) { spawnV -= 1; addVapor(sun.x + (Math.random() - 0.5) * 420); }
+    cloud.x = 1330 + 18 * Math.sin(t * 0.4);
+    cloud.k += ((0.7 + 0.5 * cloud.w) - cloud.k) * Math.min(1, dt * 3);
+    wobble = Math.max(0, wobble - dt);
+
+    vapor = vapor.filter(function (v) {
+      v.age += dt;
+      var f = clamp((860 - v.y) / 480, 0, 1);
+      v.vx += ((cloud.x - v.x) * 0.6 * f - v.vx) * Math.min(1, 2 * dt);
+      v.vy += (Math.max(-150, (cloud.y - v.y) * 0.9) - v.vy) * Math.min(1, 2 * dt);
+      v.x += (v.vx + Math.sin(v.age * 4 + v.seed) * 30) * dt;
+      v.y += v.vy * dt;
+      if (Math.hypot(v.x - cloud.x, (v.y - cloud.y) * 1.6) < 120 * cloud.k) { cloud.w = Math.min(1, cloud.w + 0.024); return false; }
+      return v.age < 16;
+    });
+    if (cloud.w >= 1) raining = true;
+    if (raining) {
+      spawnR += dt * 34;
+      while (spawnR >= 1) { spawnR -= 1; rain.push({ x: cloud.x + (Math.random() - 0.5) * 300 * cloud.k, y: cloud.y + 60 * cloud.k, vy: 520 }); }
+      cloud.w = Math.max(0, cloud.w - dt * 0.12);
+      if (cloud.w <= 0.06) raining = false;
+    }
+    rain = rain.filter(function (d) {
+      d.vy += 900 * dt; d.y += d.vy * dt;
+      var g = groundY(d.x);
+      if (d.y < g) return true;
+      if (d.x >= SEA_END && Math.random() < 0.5) flow.push({ s: Math.random() * 0.25, v: 0.17 + Math.random() * 0.06 });
+      rings.push({ x: d.x, y: g, age: 0.35 });
+      return false;
+    });
+    spawnF += dt * 1.4;
+    while (spawnF >= 1) { spawnF -= 1; flow.push({ s: 0, v: 0.13 + Math.random() * 0.05 }); }
+    flow = flow.filter(function (f) { f.s += f.v * dt; return f.s < 1; });
+    rings = rings.filter(function (r) { r.age += dt; return r.age < 0.8; });
+
+    // ---- draw
+    ctx.clearRect(0, 0, 1920, 1080);
+    // sun
+    ctx.save(); ctx.translate(sun.x, sun.y); ctx.rotate(t * 0.5);
+    ctx.strokeStyle = YELLOW; ctx.lineWidth = 14; ctx.lineCap = 'round';
+    for (var a = 0; a < 12; a++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 98); ctx.lineTo(0, 132 + (a % 2) * 12); ctx.stroke(); }
+    ctx.restore();
+    ctx.fillStyle = YELLOW; ctx.beginPath(); ctx.arc(sun.x, sun.y, 80, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.arc(sun.x - 25, sun.y - 10, 8, 0, 6.2832); ctx.arc(sun.x + 25, sun.y - 10, 8, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(sun.x, sun.y + 6, 26, 0.18 * Math.PI, 0.82 * Math.PI); ctx.stroke();
+
+    // sea with waves
+    ctx.fillStyle = BLUE; ctx.beginPath(); ctx.moveTo(0, 1080);
+    for (var x = 0; x <= SEA_END + 20; x += 20) ctx.lineTo(x, seaY(x));
+    ctx.lineTo(SEA_END + 20, 1080); ctx.closePath(); ctx.fill();
+    if (overSea) {                                        // sunlight on the water
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      for (var s = -2; s <= 2; s++) { var sx = clamp(sun.x + s * 70, 30, SEA_END - 30); ctx.fillRect(sx - 22, seaY(sx) + 30 + Math.abs(s) * 16, 44, 8); }
+    }
+    // land, mountain, snow, river
+    ctx.fillStyle = GREEN; ctx.beginPath(); ctx.moveTo(1000, 1080);
+    LAND.forEach(function (p) { ctx.lineTo(p[0], p[1]); }); ctx.lineTo(1920, 1080); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = GREEN2; ctx.beginPath(); ctx.moveTo(1300, 720); ctx.lineTo(1480, 520); ctx.lineTo(1620, 640); ctx.lineTo(1480, 700); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(1408, 600); ctx.lineTo(1480, 520); ctx.lineTo(1548, 578); ctx.lineTo(1512, 592); ctx.lineTo(1478, 566); ctx.lineTo(1444, 596); ctx.closePath(); ctx.fill();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    [[DEEP, 30], [BLUE, 20]].forEach(function (st) {
+      ctx.strokeStyle = st[0]; ctx.lineWidth = st[1]; ctx.beginPath();
+      RIVER.forEach(function (p, i) { i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }); ctx.stroke();
+    });
+    ctx.fillStyle = '#fff';
+    flow.forEach(function (f) { var p = riverAt(f.s); ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, 6.2832); ctx.fill(); });
+    // splashes
+    rings.forEach(function (r) {
+      var q = r.age / 0.8; ctx.strokeStyle = '#fff'; ctx.globalAlpha = 1 - q; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(r.x, r.y, 10 + q * 60, 4 + q * 16, 0, 0, 6.2832); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    // vapour
+    vapor.forEach(function (v) {
+      ctx.globalAlpha = clamp(v.age * 2, 0, 0.95);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = BLUE; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(v.x, v.y, v.r, 0, 6.2832); ctx.fill(); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    // rain
+    ctx.fillStyle = DEEP;
+    rain.forEach(function (d) { drop(d.x, d.y, 1.1); });
+    // cloud: grows and greys as it fills
+    var k = cloud.k, g = Math.round(255 - 95 * cloud.w), wx = Math.sin(t * 40) * 10 * wobble;
+    var puffs = [[-120, 25, 72], [-45, -28, 92], [50, -20, 84], [125, 22, 70], [0, 38, 88]];
+    ctx.fillStyle = 'rgba(43,42,58,.10)';
+    puffs.forEach(function (p) { ctx.beginPath(); ctx.arc(cloud.x + wx + p[0] * k, cloud.y + 10 + p[1] * k, p[2] * k, 0, 6.2832); ctx.fill(); });
+    ctx.fillStyle = 'rgb(' + g + ',' + Math.round(g + 6 * cloud.w) + ',' + Math.round(g + 26 * cloud.w) + ')';
+    puffs.forEach(function (p) { ctx.beginPath(); ctx.arc(cloud.x + wx + p[0] * k, cloud.y + p[1] * k, p[2] * k, 0, 6.2832); ctx.fill(); });
+    ctx.fillStyle = INK;                                  // a sleepy cloud face
+    ctx.beginPath(); ctx.arc(cloud.x + wx - 34 * k, cloud.y + 18 * k, 7, 0, 6.2832); ctx.arc(cloud.x + wx + 34 * k, cloud.y + 18 * k, 7, 0, 6.2832); ctx.fill();
+    // water meter under the cloud
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(cloud.x + wx - 100, cloud.y + 58 * k, 200, 18);
+    ctx.fillStyle = DEEP; ctx.fillRect(cloud.x + wx - 100, cloud.y + 58 * k, 200 * cloud.w, 18);
+
+    // labels
+    if (vapor.length > 4) pill('증발 ↑', clamp(sun.x, 230, 860), 740);
+    if (raining) pill('비가 내려요', cloud.x + 300 * k, cloud.y + 150);
+    else if (cloud.w > 0.25) pill('구름이 자라요', cloud.x - 330 * k, cloud.y - 10);
+
+    // steps + mascot
+    var step = raining ? 3 : cloud.w >= 0.4 ? 2 : 1;
+    if (step !== lastStep) { stepEls.forEach(function (el, i) { el.classList.toggle('on', i + 1 === step); }); lastStep = step; }
+    if (raining !== lastRain) { mascot.classList.toggle('rain', raining); bubble.textContent = raining ? '비가 와요!' : '와, 물이 움직여요!'; lastRain = raining; }
+    var p = Live.pointer;
+    var dx = clamp((p.x - 1700) / 600, -1, 1), dy = clamp((p.y - 880) / 500, -1, 1);
+    eyes.setAttribute('transform', 'translate(' + (dx * 7).toFixed(1) + ' ' + (dy * 6).toFixed(1) + ')');
+  });
+})();
+</script>
+</body>
+</html>
